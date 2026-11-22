@@ -1,0 +1,6 @@
+# Placeholder — will be pinned once implementation starts (Phase 1)
+pandas
+numpy
+scikit-learn
+torch --index-url https://download.pytorch.org/whl/cpu
+requests
