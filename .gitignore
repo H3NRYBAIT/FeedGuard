@@ -7,8 +7,12 @@ venv/
 # Data (raw feed dumps can be large / API-key dependent)
 data/raw/*
 !data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
+
+# Keep small sample dataset + benchmark evidence, ignore large regenerable datasets/reports
+data/processed/ioc_5000.csv
+data/processed/ioc_20000.csv
+data/processed/report_5000.csv
+data/processed/report_20000.csv
 
 # OS / editor
 .DS_Store
