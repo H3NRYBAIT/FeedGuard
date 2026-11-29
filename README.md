@@ -114,11 +114,11 @@ Measured on the target hardware (Intel i5, 10th Gen, 32 GB RAM, single-threaded 
 
 | Dataset size (legitimate IOCs) | Total records (incl. poisoned) | Ingestion+Load (s) | Feature Extraction (s) | Scoring (s) | Flagging (s) | Reporting (s) | **Total (s)** |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1,000  | 2,058  | 0.046 | 0.156 | 0.276 | 0.001 | 0.015 | **0.456** |
-| 5,000  | 10,143 | 0.024 | 0.830 | 0.420 | 0.002 | 0.075 | **1.351** |
-| 20,000 | 40,567 | 0.101 | 3.283 | 0.923 | 0.005 | 0.276 | **4.588** |
+| 1,000  | 2,058  | 0.046 | 0.659  | 0.808 | 0.002 | 0.046 | **1.561**  |
+| 5,000  | 10,143 | 0.057 | 3.708  | 1.370 | 0.004 | 0.229 | **5.368**  |
+| 20,000 | 40,567 | 0.131 | 13.574 | 3.123 | 0.021 | 0.976 | **17.825** |
 
-**Observation:** feature extraction is the dominant and fastest-growing cost, rising from about 42% of total runtime at n=1,000 to about 76% of runtime at n=20,000, confirming the Scope Pack's complexity analysis that the cross-feed comparison step (embedded in feature extraction) is O(n·f) and should be the primary target for parallelization. Scoring grows more slowly in comparison, since both the Isolation Forest and the autoencoder process the already-aggregated per-IOC feature table rather than the raw per-record log.
+**Observation:** feature extraction is the dominant and fastest-growing cost (about 42% of runtime at n=1,000, growing to about 76% of runtime at n=20,000), confirming the Scope Pack's complexity analysis that the cross-feed comparison step (embedded in feature extraction) is $O(n \cdot f)$ and should be the primary target for parallelization. Scoring grows much more slowly since both the Isolation Forest and the autoencoder process the already-aggregated per-IOC feature table rather than the raw per-record log.
 
 See `data/processed/benchmark_chart.png` for the runtime-vs-size plot and `data/processed/benchmark_results.csv` for the raw numbers.
 
