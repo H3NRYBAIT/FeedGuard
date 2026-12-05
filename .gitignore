@@ -14,6 +14,11 @@ data/processed/ioc_20000.csv
 data/processed/report_5000.csv
 data/processed/report_20000.csv
 
+# Phase 2: your own machine's benchmark run overwrites these default names;
+# commit your real results under these filenames before submitting
+data/processed/parallel_benchmark_results.csv
+data/processed/parallel_speedup_chart.png
+
 # OS / editor
 .DS_Store
 .vscode/
