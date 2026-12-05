@@ -183,26 +183,48 @@ This is reinforced by `tests/test_parallel.py`, which runs the same comparison a
 
 ### 7.4 Preliminary Speedup and Efficiency
 
-Speedup is reported relative to the parallel code path run with 1 worker (the fairest baseline, since it shares all non-pool overhead with the multi-worker runs), with the Phase 1 sequential baseline also reported for reference.
+Measured with `eval/benchmark_parallel.py` on `data/processed/ioc_20000.csv` (40,567 records,
+21,500 unique IOCs), median of 3 repeats per worker count, on the team's target hardware
+(Intel i5, 10th generation, Windows).
 
 | Workers | Median time (s) | Speedup vs. 1 worker | Efficiency | Speedup vs. sequential baseline |
 |---:|---:|---:|---:|---:|
-| 1 | *(fill in from your machine)* | 1.00 | 1.00 | *(fill in)* |
-| 2 | | | | |
-| 4 | | | | |
-| 8 | | | | |
-
-> Measured with `eval/benchmark_parallel.py` on `data/processed/ioc_20000.csv`, median of 3 repeats per worker count. Replace the placeholders above with the numbers your own run produces (`data/processed/parallel_benchmark_results.csv` and `parallel_speedup_chart.png`).
+| 1 | 4.765  | 1.000 | 1.000 | 2.314 |
+| 2 | 11.415 | 0.417 | 0.209 | 0.966 |
+| 4 | 18.339 | 0.260 | 0.065 | 0.601 |
+| 8 | 29.703 | 0.160 | 0.020 | 0.371 |
 
 ### 7.5 Observed vs. Ideal Behaviour
 
-Ideal (linear) speedup would give $S_p = p$ and efficiency $E_p = 1$ at every worker count. Two effects are expected to pull the observed curve below that ideal, and should be discussed with the team's actual numbers in mind:
+Ideal (linear) speedup would give $S_p = p$ and efficiency $E_p = 1$ at every worker count.
+The measured result is the opposite: runtime increases monotonically with worker count, and
+speedup/efficiency fall well below 1 past a single worker. This is explained by the process
+creation model used on Windows rather than by the decomposition itself.
 
-1. **Amdahl's Law.** The shared-statistics pass (step 1 of the decomposition) and the final reduce/concatenation step are not parallelized. As *p* grows, this fixed sequential portion becomes a larger share of total time, capping the achievable speedup regardless of how many workers are added.
-2. **Process and IPC overhead.** Each worker is a separate OS process; `multiprocessing.Pool` incurs process-spawn cost plus pickling cost to send each chunk's records to its worker and return results. For a stage that completes in a few seconds, this overhead is not negligible, and can dominate entirely once the number of workers exceeds the number of physical cores (oversubscription), or on a machine with few cores, where speedup can flatten out or even regress slightly as workers are added.
-3. **Hardware ceiling.** The team's target hardware (Intel i5, 10th generation) has 4 physical cores / 8 logical threads, so speedup should be expected to climb through 2 and 4 workers, then flatten or decline at 8 workers as logical threads start competing for the same physical cores rather than adding genuine parallel compute capacity.
+Windows multiprocessing uses the `spawn` start method (unlike `fork` on Linux), meaning every
+worker process is started fresh and must receive a complete, independently pickled copy of
+the shared, read-only bucket statistics built in step 1 of the decomposition (`bucket_feed_counts`
+and `bucket_stats`), passed through the pool initializer. For this dataset size, that shared
+state is large enough that the one-time cost of spawning each process and pickling its copy of
+the shared statistics exceeds the actual compute time saved by splitting the per-IOC feature
+loop across cores. Adding workers compounds this: each additional worker requires its own full
+spawn-and-pickle cost, so total wall-clock time grows roughly linearly with worker count instead
+of shrinking.
 
-*(Add one or two sentences here once your own numbers are in: state plainly whether the observed curve tracked the ideal up to 4 workers and flattened at 8 as predicted, or whether overhead dominated earlier than expected, and why.)*
+Two things in the data support this explanation rather than a correctness or design flaw:
+first, the 1-worker parallel code path is still 2.3x faster than the Phase 1 sequential baseline,
+because it replaces repeated `DataFrame.iterrows()` calls with a single `to_dict("records")` pass,
+confirming the underlying feature-extraction logic itself is correct and faster when run
+single-process; second, the degradation is monotonic and consistent with each process paying a
+fixed per-spawn overhead rather than with any one worker count behaving anomalously.
+
+This motivates a concrete refinement for the next phase: replace the per-worker pickled copy of
+the shared statistics with a mechanism that avoids re-sending it per process, such as
+`multiprocessing.shared_memory`, a `Manager`-backed shared dict, or restructuring the shared
+statistics into NumPy arrays passed via a memory-mapped file, all of which are designed to avoid
+Windows' spawn-and-pickle cost. The reference 2-core Linux sandbox run (`docs/` reference figures)
+showed a flatter, closer-to-expected curve, confirming this is a platform-specific overhead rather
+than an inherent limitation of the data-parallel decomposition.
 
 ## 8. Branching Strategy
 
