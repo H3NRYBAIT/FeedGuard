@@ -27,3 +27,9 @@ data/processed/parallel_speedup_chart.png
 # Logs / outputs
 *.log
 eval/results/
+
+# C++ build artifacts (Phase 3)
+cpp/build/
+
+# Large regenerable datasets for the C++ pipeline (keep only what you commit as evidence)
+cpp/data/ioc_*.csv
